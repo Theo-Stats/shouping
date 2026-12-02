@@ -102,6 +102,10 @@ public struct RuleEngine: Sendable {
         holidayCalendar: ChineseHolidayCalendar = ChineseHolidayCalendar()
     ) -> Bool {
         guard rule.isEnabled, rule.startMinutes != rule.endMinutes else { return false }
+        if let skippedUntil = rule.skippedUntilUnixTime,
+           Date(timeIntervalSince1970: skippedUntil) > now {
+            return false
+        }
 
         let minute = minuteOfDay(now, calendar: calendar)
         if rule.startMinutes < rule.endMinutes {
@@ -161,14 +165,18 @@ public struct RuleEngine: Sendable {
         holidayCalendar: ChineseHolidayCalendar = ChineseHolidayCalendar()
     ) -> Date? {
         guard rule.isEnabled else { return nil }
+        let searchStart = max(
+            now,
+            Date(timeIntervalSince1970: rule.skippedUntilUnixTime ?? 0)
+        )
         for dayOffset in 0...14 {
             guard let day = calendar.date(
                 byAdding: .day,
                 value: dayOffset,
-                to: calendar.startOfDay(for: now)
+                to: calendar.startOfDay(for: searchStart)
             ), matchesDay(rule, date: day, calendar: calendar, holidayCalendar: holidayCalendar),
                 let start = calendar.date(byAdding: .minute, value: rule.startMinutes, to: day),
-                start > now else {
+                start > searchStart else {
                 continue
             }
             return start

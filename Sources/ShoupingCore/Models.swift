@@ -157,6 +157,7 @@ public struct ScheduleRule: Codable, Equatable, Identifiable, Sendable {
     public var startMinutes: Int
     public var endMinutes: Int
     public var protectionLeadMinutes: Int
+    public var skippedUntilUnixTime: TimeInterval?
 
     public init(
         id: UUID = UUID(),
@@ -166,7 +167,8 @@ public struct ScheduleRule: Codable, Equatable, Identifiable, Sendable {
         customWeekdays: Set<Int> = Set(2...6),
         startMinutes: Int = 9 * 60,
         endMinutes: Int = 11 * 60 + 30,
-        protectionLeadMinutes: Int = 15
+        protectionLeadMinutes: Int = 15,
+        skippedUntilUnixTime: TimeInterval? = nil
     ) {
         self.id = id
         self.name = name
@@ -176,6 +178,7 @@ public struct ScheduleRule: Codable, Equatable, Identifiable, Sendable {
         self.startMinutes = startMinutes
         self.endMinutes = endMinutes
         self.protectionLeadMinutes = protectionLeadMinutes
+        self.skippedUntilUnixTime = skippedUntilUnixTime
     }
 }
 

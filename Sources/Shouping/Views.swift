@@ -620,6 +620,7 @@ private struct SettingsCard<Content: View>: View {
 private struct ScheduleRuleEditor: View {
     @EnvironmentObject private var controller: AppController
     let rule: ScheduleRule
+    @State private var showingCancelOptions = false
 
     private static let weekdays = ["日", "一", "二", "三", "四", "五", "六"]
 
@@ -629,16 +630,27 @@ private struct ScheduleRuleEditor: View {
                 HStack {
                     TextField("方案名称", text: binding(\.name))
                         .textFieldStyle(.roundedBorder)
-                    Toggle("启用", isOn: binding(\.isEnabled))
+                    Toggle(
+                        "启用",
+                        isOn: Binding(
+                            get: { currentRule.isEnabled },
+                            set: { enabled in
+                                if enabled {
+                                    controller.enableScheduleRule(id: rule.id)
+                                } else {
+                                    showingCancelOptions = true
+                                }
+                            }
+                        )
+                    )
                         .toggleStyle(.switch)
                         .labelsHidden()
-                    Button(role: .destructive) {
-                        controller.removeScheduleRule(id: rule.id)
-                    } label: {
-                        Image(systemName: "trash")
+                    Button("取消") {
+                        showingCancelOptions = true
                     }
                     .buttonStyle(.borderless)
-                    .help("删除这个时间方案")
+                    .disabled(!currentRule.isEnabled)
+                    .help("关闭这个时间方案")
                 }
 
                 HStack(spacing: 18) {
@@ -690,8 +702,33 @@ private struct ScheduleRuleEditor: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
+                if currentRule.skippedUntilUnixTime.map({ Date(timeIntervalSince1970: $0) > Date() }) == true {
+                    Label("本次已关闭，之后会按原方案继续执行。", systemImage: "clock.badge.checkmark")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
             }
             .padding(6)
+        }
+        .contextMenu {
+            Button("删除方案", role: .destructive) {
+                controller.removeScheduleRule(id: rule.id)
+            }
+        }
+        .confirmationDialog(
+            "取消“\(currentRule.name)”？",
+            isPresented: $showingCancelOptions
+        ) {
+            Button("仅关闭这一次（之后正常执行）") {
+                controller.skipScheduleOccurrence(id: rule.id)
+            }
+            Button("正式关闭", role: .destructive) {
+                controller.formallyCloseScheduleRule(id: rule.id)
+            }
+            Button("返回", role: .cancel) {}
+        } message: {
+            Text("仅关闭这一次会跳过当前或下一次生效时段；正式关闭会停用方案，但保留时间和名称，可随时重新启用。")
         }
     }
 

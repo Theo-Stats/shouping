@@ -154,6 +154,42 @@ final class AppController: ObservableObject {
         }
     }
 
+    func skipScheduleOccurrence(id: UUID) {
+        guard let rule = configuration.schedules.first(where: { $0.id == id }),
+              rule.isEnabled else { return }
+        let now = Date()
+        let occurrenceStart = ruleEngine.scheduleIsActive(
+            rule,
+            now: now,
+            holidayCalendar: holidayCalendar
+        ) ? now : ruleEngine.scheduleStartDate(
+            rule,
+            now: now,
+            holidayCalendar: holidayCalendar
+        )
+        guard let occurrenceStart,
+              let endDate = ruleEngine.scheduleEndDate(rule, now: occurrenceStart),
+              endDate > now else { return }
+
+        updateScheduleRule(id: id) { target in
+            target.skippedUntilUnixTime = endDate.timeIntervalSince1970
+        }
+    }
+
+    func enableScheduleRule(id: UUID) {
+        updateScheduleRule(id: id) { target in
+            target.isEnabled = true
+            target.skippedUntilUnixTime = nil
+        }
+    }
+
+    func formallyCloseScheduleRule(id: UUID) {
+        updateScheduleRule(id: id) { target in
+            target.isEnabled = false
+            target.skippedUntilUnixTime = nil
+        }
+    }
+
     func startQuickFocus(minutes: Int) {
         if (configuration.focus.controls.allowPause || configuration.focus.controls.allowSkip),
            !hasExitPassword {
@@ -804,6 +840,12 @@ final class AppController: ObservableObject {
         }
         if let end = configuration.skippedRestrictionEndUnixTime, Date(timeIntervalSince1970: end) <= now {
             configuration.skippedRestrictionEndUnixTime = nil
+            changed = true
+        }
+        for index in configuration.schedules.indices {
+            guard let end = configuration.schedules[index].skippedUntilUnixTime,
+                  Date(timeIntervalSince1970: end) <= now else { continue }
+            configuration.schedules[index].skippedUntilUnixTime = nil
             changed = true
         }
         if changed {
